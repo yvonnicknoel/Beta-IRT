@@ -1,0 +1,55 @@
+---
+title: "Fitting Beta item response models with BetaIRT"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Fitting Beta item response models with BetaIRT}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(BetaIRT)
+```
+
+## The family
+
+All models share one response distribution, `X | theta ~ Beta(m, n)` with
+`m = w exp(D + gamma eta)`, `n = w (1 + e^D)^gamma`, `w = exp(-v D + tau)`,
+`D = theta - delta`, and a two-sided boundary component for exact 0 and 1
+responses. The inhibition slope `gamma` selects the shape: `gamma = 0` gives the
+cumulative Beta Response Model (BRM), `gamma = 2` the symmetric Beta Unfolding
+Model (BUM), and a free `gamma` per item the Beta Asymmetric Unfolding Model
+(BAUM), monotone for `gamma <= 1` and single-peaked otherwise.
+
+## A cumulative instrument: the mood data
+
+```{r mood, eval = FALSE}
+f <- brm(mood, verbose = FALSE)
+f
+summary(f)
+plot(f, type = "erf")
+```
+
+## An unfolding instrument: self-change strategies
+
+The `scs` data are already normalised to [0, 1]; the stage of change orients
+the latent continuum.
+
+```{r scs, eval = FALSE}
+X <- scs[, 1:20]
+fits <- list(BRM  = brm(X, direction = scs$stage),
+             BUM  = bum(X, direction = scs$stage, variance.slope = TRUE),
+             BAUM = baum(X, direction = scs$stage))
+sapply(fits, function(f) c(logLik = as.numeric(logLik(f)), AIC = AIC(f), BIC = BIC(f)))
+coef(fits$BAUM)[, c("delta", "gamma", "v")]
+item_fit(fits$BAUM)
+boxplot(scores(fits$BAUM)$theta ~ scs$stage, xlab = "Stage of change", ylab = expression(hat(theta)))
+```
+
+## Working with the engine directly
+
+`object$fit` is the R6 engine; every public field and method is available
+(`M$delta`, `M$Predict(theta)`, `M$Plot("boundary")`, `M$SE()`). Fits saved with
+`saveRDS()` carry the methods of the package version that made them; call
+`refresh_methods()` after `readRDS()` to rebind the current ones.
